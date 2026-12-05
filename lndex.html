@@ -1,0 +1,152 @@
+[12/6/2026 2:16 AM] Meow: <!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>کیف پول چند زنجیره‌ای آفلاین</title>
+<style>
+  body { font-family: Tahoma; max-width: 900px; margin: 30px auto; padding: 20px; background: #f4f7f6; }
+  .card { background: #fff; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,.08); }
+  label { display: block; margin-top: 15px; font-weight: bold; }
+  input, select { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-family: monospace; }
+  .pass-group { position: relative; margin-top: 6px; }
+  .pass-group input { padding-left: 40px; } /* فاصله برای آیکون */
+  .eye-btn { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 18px; }
+  .error { color: red; font-size: 0.9em; margin-top: 5px; }
+  button.gen { margin-top: 20px; padding: 14px; background: #1e8449; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; width: 100%; font-weight: bold; }
+  .result { margin-top: 25px; padding: 20px; background: #eafaf1; border: 1px solid #a9dfbf; border-radius: 8px; display: none; }
+  .mnemonic { font-family: monospace; font-size: 1.05em; direction: ltr; text-align: left; background: #fff; padding: 12px; border-radius: 6px; word-spacing: 4px; }
+  .chain { margin-top: 18px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background: #fdfefe; }
+  .key { font-family: monospace; font-size: .8em; word-break: break-all; direction: ltr; text-align: left; background: #fff; padding: 8px; border-radius: 4px; margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>🔐 کیف پول چند زنجیره‌ای (آفلاین)</h2>
+  
+  <label>طول عبارت یادداشت:</label>
+  <select id="wordCount">
+    <option value="128">۱۲ کلمه + Passphrase</option>
+    <option value="192">۱۸ کلمه + Passphrase</option>
+    <option value="256" selected>۲۴ کلمه + Passphrase</option>
+  </select>
+
+  <!-- فیلد Passphrase با آیکون چشم -->
+  <label>کلمه رمز (Passphrase) — اختیاری:</label>
+  <div class="pass-group">
+    <input type="password" id="passphrase" placeholder="در صورت تمایل وارد کنید">
+    <button type="button" class="eye-btn" id="toggleEye">👁️</button>
+  </div>
+
+  <!-- فیلد تایید Passphrase -->
+  <label>تایید کلمه رمز:</label>
+  <input type="password" id="passphraseConfirm" placeholder="کلمه رمز را دوباره وارد کنید">
+  <div id="passError" class="error" style="display:none;">کلمه رمز با تاییدیه یکسان نیست!</div>
+
+  <button class="gen" id="generate">تولید کیف پول و استخراج آدرس‌ها</button>
+
+  <div class="result" id="result">
+    <h3>عبارت یادداشت</h3>
+    <div class="mnemonic" id="mnemonic"></div>
+    <!-- بخش‌های نمایش آدرس‌ها (به صورت داینامیک پر می‌شوند) -->
+    <div id="chainsContainer"></div>
+  </div>
+</div>
+
+<!-- ==================================================================== -->
+<!-- اینجا محتوای فایل wallet-bundle.js را قرار دهید (کد باندل شده) -->
+<!-- ==================================================================== -->
+<script>
+// این بخش را با محتوای فایل wallet-bundle.js جایگزین کنید
+// (کد طولانی است و در اینجا نمایش داده نمی‌شود)
+</script>
+<script>
+// کد اصلی برنامه که از کتابخانه‌های باندل شده استفاده می‌کند
+const $ = id => document.getElementById(id);
+const eyeBtn = $('toggleEye');
+const passInput = $('passphrase');
+const passConfirm = $('passphraseConfirm');
+const passError = $('passError');
+
+// قابلیت نمایش/مخفی کردن کلمه رمز
+eyeBtn.addEventListener('click', () => {
+  const type = passInput.getAttribute('type') === 'password' ? 'text' : 'password';
+  passInput.setAttribute('type', type);
+});
+
+// بررسی یکسان بودن کلمه رمز و تاییدیه
+function validatePassphrase() {
+  if (passInput.value !== passConfirm.value) {
+    passError.style.display = 'block';
+    return false;
+  }
+  passError.style.display = 'none';
+  return true;
+}
+passInput.addEventListener('input', validatePassphrase);
+passConfirm.addEventListener('input', validatePassphrase);
+[12/6/2026 2:16 AM] Meow: $('generate').addEventListener('click', async () => {
+  if (!validatePassphrase()) return; // اگر یکسان نبودند، متوقف شو
+
+  try {
+    // تمام کتابخانه‌ها از شیء سراسری WalletLibs در دسترس هستند
+    const { bip39, HDKey, ethers, solanaWeb3, Ed25519HDKey, TronWeb, TonWeb, nacl, bs58, buffer } = window.WalletLibs;
+    const Buffer = buffer.Buffer; // Polyfill برای Buffer
+
+    const strength = parseInt($('wordCount').value, 10);
+    const passphrase = passInput.value.trim();
+
+    // ۱. تولید عبارت یادداشت
+    const mnemonic = bip39.generateMnemonic(strength);
+    $('mnemonic').textContent = mnemonic;
+
+    // ۲. تولید Seed
+    const seed = await bip39.mnemonicToSeed(mnemonic, passphrase);
+    const root = HDKey.fromMasterSeed(seed);
+
+    // ۳. استخراج و نمایش برای هر زنجیره
+    const chainsContainer = $('chainsContainer');
+    chainsContainer.innerHTML = ''; // پاک کردن نتایج قبلی
+
+    // --- بیت‌کوین (BIP84) ---
+    const btcNode = root.derive("m/84'/0'/0'/0/0");
+    const btcPrivHex = Buffer.from(btcNode.privateKey).toString('hex');
+    addChainBlock('🟠 Bitcoin (BTC) — m/84\'/0\'/0\'/0/0', 'آدرس: (نیازمند کتابخانه اختصاصی)', کلید خصوصی (Hex): ${btcPrivHex});
+
+    // --- اتریوم (BIP44) ---
+    const ethNode = root.derive("m/44'/60'/0'/0/0");
+    const ethPriv = ethers.hexlify(ethNode.privateKey);
+    const ethWallet = new ethers.Wallet(ethPriv);
+    addChainBlock('🔷 Ethereum (ETH) — m/44\'/60\'/0\'/0/0', آدرس: ${ethWallet.address}, کلید خصوصی: ${ethPriv});
+
+    // --- سولانا (SLIP-0010) ---
+    const solHDKey = Ed25519HDKey.fromMasterSeed(Buffer.from(seed).toString('hex'));
+    const solChild = solHDKey.derive("m/44'/501'/0'/0'");
+    const solKeypair = solanaWeb3.Keypair.fromSeed(solChild.privateKey);
+    addChainBlock('🟣 Solana (SOL) — m/44\'/501\'/0\'/0\'', آدرس: ${solKeypair.publicKey.toBase58()}, کلید خصوصی (Base58): ${bs58.encode(solKeypair.secretKey)});
+
+    // --- ترون (BIP44) ---
+    const tronAccount = TronWeb.fromMnemonic(mnemonic, "m/44'/195'/0'/0/0", passphrase);
+    addChainBlock('🔴 TRON (TRX) — m/44\'/195\'/0\'/0/0', آدرس: ${tronAccount.address}, کلید خصوصی: ${tronAccount.privateKey});
+
+    // --- تون (SLIP-0010) ---
+    const tonKeyPair = nacl.sign.keyPair.fromSeed(seed.slice(0, 32));
+    const tonweb = new TonWeb();
+    const tonWallet = tonweb.wallet.create({ publicKey: tonKeyPair.publicKey });
+    const tonAddr = await tonWallet.getAddress();
+    addChainBlock('💎 TON — m/44\'/607\'/0\'', آدرس: ${tonAddr.toString(true, true, true)}, کلید خصوصی (Hex): ${Buffer.from(tonKeyPair.secretKey).toString('hex')});
+
+    $('result').style.display = 'block';
+  } catch (e) {
+    alert('خطا: ' + e.message);
+  }
+});
+
+function addChainBlock(title, addr, priv) {
+  const div = document.createElement('div');
+  div.className = 'chain';
+  div.innerHTML = <h3>${title}</h3><div class="key">${addr}</div><div class="key">${priv}</div>;
+  $('chainsContainer').appendChild(div);
+}
+</script>
+</body>
+</html>
